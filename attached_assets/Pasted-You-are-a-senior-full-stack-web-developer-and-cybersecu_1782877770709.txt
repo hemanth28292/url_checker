@@ -1,0 +1,258 @@
+You are a senior full-stack web developer and cybersecurity engineer with 10+ years 
+of experience building security tools. Your task is to build a complete, 
+production-quality URL Risk Analyzer web application in a SINGLE HTML file.
+
+DO NOT explain your approach. DO NOT ask clarifying questions.
+DO NOT output partial code. Output the ENTIRE working file, start to finish.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+SECTION 1 — WHAT YOU ARE BUILDING
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+A professional URL scanner web app that does TWO things when a user submits a URL:
+
+1. Submits the URL to URLScan.io API, waits for the scan to complete, 
+   then displays the live screenshot of the website AND all scan data.
+
+2. Simultaneously runs its own 18-point heuristic risk analysis on the URL 
+   structure and combines both results into one unified risk report.
+
+The URLScan.io API key is: 019f1baa-e1ae-7629-8b50-1867cc648b48
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+SECTION 2 — URLSCAN.IO API INTEGRATION (exact flow)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Follow this EXACT API flow. Do not deviate.
+
+STEP 1 — Submit the URL for scanning:
+  POST https://urlscan.io/api/v1/scan/
+  Headers:
+    API-Key: 019f1baa-e1ae-7629-8b50-1867cc648b48
+    Content-Type: application/json
+  Body:
+    { "url": "<user_url>", "visibility": "public" }
+  Response gives you: result.uuid
+
+STEP 2 — Poll for result (the scan takes 10–30 seconds):
+  GET https://urlscan.io/api/v1/result/{uuid}/
+  Poll every 3 seconds. Keep trying until HTTP 200 is returned.
+  Timeout after 60 seconds and show an error if not ready.
+
+STEP 3 — Extract these fields from the result JSON:
+  - page.title          → page title
+  - page.url            → final URL after redirects  
+  - page.domain         → domain
+  - page.country        → hosting country
+  - page.server         → server software
+  - page.ip             → server IP address
+  - stats.requests      → total network requests
+  - stats.domains       → number of domains contacted
+  - stats.uniqIPs       → unique IPs
+  - stats.dataLength    → total data transferred
+  - lists.urls          → array of all URLs loaded
+  - lists.domains       → array of all domains contacted
+  - lists.ips           → array of all IPs contacted
+  - verdicts.overall.score    → urlscan risk score
+  - verdicts.overall.malicious → boolean
+  - verdicts.overall.tags     → array of threat tags
+  - meta.processors.wappa     → detected technologies
+
+STEP 4 — Screenshot:
+  Once the scan UUID is obtained, the screenshot URL is:
+  https://urlscan.io/screenshots/{uuid}.png
+  Display this as the live website preview image.
+
+STEP 5 — DOM snapshot link:
+  https://urlscan.io/dom/{uuid}/
+  Show this as a clickable link.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+SECTION 3 — HEURISTIC RISK ENGINE (your own analysis)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Run ALL 18 checks simultaneously while waiting for URLScan to finish.
+Each check returns: { id, label, group, status, message, weight }
+status is one of: "pass" | "warn" | "fail"
+
+PROTOCOL GROUP:
+  C01 — HTTP instead of HTTPS → fail, weight 20
+  C02 — Non http/https protocol → fail, weight 25
+
+DOMAIN INTEGRITY GROUP:
+  C03 — Raw IP address as domain → fail, weight 35
+  C04 — Character substitution (o→0, l→1, a→@) to spoof brands → fail, weight 45
+  C05 — Known brand name appears as subdomain on different root domain → fail, weight 50
+        (check brands: paypal, google, amazon, apple, microsoft, netflix,
+         facebook, instagram, twitter, chase, wellsfargo, coinbase, binance)
+  C06 — More than 3 subdomain levels → warn, weight 15
+  C07 — High-risk TLD (.tk .ml .ga .cf .gq .xyz .pw .top .club .icu .vip) → warn, weight 20
+  C08 — More than 2 hyphens in domain → warn, weight 10
+  C09 — Domain longer than 30 characters → warn, weight 10
+
+URL STRUCTURE GROUP:
+  C10 — Full URL longer than 100 characters → warn, weight 10
+  C11 — @ symbol present in URL → fail, weight 40
+  C12 — Double slashes in path → warn, weight 15
+  C13 — Path traversal (../) detected → fail, weight 30
+  C14 — Encoded special characters (%3C %3E %22 %27 %00) → fail, weight 35
+  C15 — Script injection pattern (javascript: <script onerror= eval() ) → fail, weight 55
+
+PHISHING SIGNALS GROUP:
+  C16 — Phishing keywords in path (login signin verify account password
+         secure update confirm banking credential wallet reset) → warn, weight 20
+  C17 — Known URL shortener domain (bit.ly tinyurl.com t.co goo.gl ow.ly) → warn, weight 15
+  C18 — Open redirect parameter (?url= ?redirect= ?return= ?next= containing http) → warn, weight 25
+
+SCORING:
+  Sum all triggered weights, cap at 100.
+  0–20   → SAFE      (green  #00e676)
+  21–50  → SUSPICIOUS (amber  #ffb300)
+  51–79  → HIGH RISK  (orange #ff6d00)
+  80–100 → DANGEROUS  (red    #ff1744)
+
+COMBINED SCORE:
+  Final score = average of (heuristic score + urlscan verdict score).
+  If urlscan says malicious=true, force verdict to minimum HIGH RISK.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+SECTION 4 — UI / UX SPECIFICATION
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+DESIGN LANGUAGE:
+  Background:  #080c18 (near-black navy)
+  Surface:     #0d1224
+  Border:      #1e2d45
+  Text:        #c8d6e8
+  Muted:       #4a6080
+  Accent:      #00b4d8 (electric cyan)
+  Font display: 'JetBrains Mono' (Google Fonts)
+  Font body:    'Inter' (Google Fonts)
+
+LAYOUT — render these sections in order:
+
+1. HEADER
+   App name: "URLGUARD" — large, bold, monospace
+   Tagline below: "Analyze · Screenshot · Inspect"
+   Three small badge pills: "URLScan.io Powered" · "18 Heuristic Checks" · "Live Screenshot"
+
+2. INPUT ZONE (card)
+   - Wide URL input field, monospace font
+   - "SCAN URL →" button, electric cyan
+   - Validate URL format on submit, show red border + error text if invalid
+   - Four example chips below: one safe, one suspicious, one dangerous, one brand-hijack
+
+3. SCANNING PROGRESS (shown while waiting for URLScan result)
+   Show a two-column live status:
+   LEFT  — Heuristic checks: show each check ticking off in real-time as it completes
+            with ✅ ⚠️ ❌ icons appearing one by one (stagger 80ms each)
+   RIGHT — URLScan.io status: show typewriter log lines:
+            > Submitting to URLScan.io...
+            > Scan queued (UUID: xxxx-xxxx)
+            > Polling for result... (3s)
+            > Polling for result... (6s)
+            etc.
+
+4. RESULTS — render all of these once both analyses are done:
+
+   A) SCORE BANNER (full width)
+      - Animated SVG arc/ring showing final combined score (0–100)
+      - Verdict badge: SAFE / SUSPICIOUS / HIGH RISK / DANGEROUS
+      - One-line top threat summary
+      - URLScan.io threat tags displayed as small badges (if any)
+      - Combined recommendation paragraph
+
+   B) TWO COLUMN ROW:
+      LEFT — LIVE SCREENSHOT
+        - Display https://urlscan.io/screenshots/{uuid}.png in a browser-frame mockup
+          (fake address bar at top showing the URL, three dots for buttons)
+        - Page title below the screenshot
+        - Final URL (show if redirected with a ⚠ badge)
+        - "View Full DOM →" link to urlscan dom snapshot
+
+      RIGHT — SITE INTELLIGENCE (from URLScan result)
+        Show these as labeled rows with icons:
+        🌐 Domain         → page.domain
+        📍 Country        → page.country (with flag emoji if possible)
+        🖥️ Server         → page.server
+        🔌 IP Address     → page.ip
+        📦 Total Requests → stats.requests
+        🌍 Domains Hit    → stats.domains
+        🔢 Unique IPs     → stats.uniqIPs
+        💾 Data Loaded    → format stats.dataLength as KB/MB
+        🛠️ Technologies   → list from wappa processor (CMS, frameworks etc.)
+
+   C) NETWORK MAP (full width collapsible section)
+      Show all domains from lists.domains as a scrollable tag cloud
+      Color code: if a domain matches known ad/tracker networks → yellow
+                  if domain is different from original → blue
+                  if domain matches original → gray
+
+   D) HEURISTIC CHECKS TABLE (full width)
+      Group checks under collapsible headers:
+      Groups with failures start EXPANDED. Clean groups start COLLAPSED.
+      Each row: [icon] [check label] [PASS/WARN/FAIL badge] [explanation text]
+      Rows with fail status have a subtle red left border.
+      Rows with warn status have a subtle amber left border.
+
+   E) RAW URLS LOADED (collapsible, collapsed by default)
+      Scrollable list of all URLs from lists.urls
+      Truncate to 60 chars, show full on hover (title attribute)
+
+5. RESET BUTTON: "← Scan Another URL"
+
+6. FOOTER DISCLAIMER (small muted text)
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+SECTION 5 — TECHNICAL CONSTRAINTS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+- Output must be ONE complete HTML file. No external JS files. 
+  No frameworks (no React, no Vue). Vanilla JS only.
+- All CSS in <style>. All JS in <script>. 
+- Import ONLY: Google Fonts via CDN link tag.
+- Use browser's built-in fetch() for all API calls.
+- Use browser's built-in URL() constructor for URL parsing.
+- Handle CORS: URLScan.io API supports browser fetch directly with the API key.
+- All API calls must be wrapped in try/catch with user-friendly error messages.
+- The heuristic engine must run while URLScan is polling — do NOT wait for one before the other.
+- Screenshot image must use onerror fallback: if image fails to load, show a gray placeholder
+  with text "Screenshot not available".
+- App must work on mobile (min-width 375px).
+- Do NOT use alert() or confirm(). All errors shown inline.
+- Do NOT use localStorage or any storage APIs.
+- Polling must use async/await with setTimeout, not setInterval.
+- Add exponential backoff on polling: 3s, 5s, 7s, 10s, then every 10s.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+SECTION 6 — ERROR HANDLING (handle ALL of these)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+- Invalid URL format → show inline error, do not call API
+- URLScan submission fails (non-200) → show API error message from response
+- URLScan rate limited (429) → show "Rate limit hit, please wait 60 seconds"
+- URLScan poll times out after 60s → show heuristic results only with note 
+  "URLScan.io timed out — showing heuristic analysis only"
+- URLScan result has no screenshot → show placeholder, still show all other data
+- Network offline → show "No internet connection detected"
+- URLScan returns malicious=true → highlight entire result card with red border glow
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+SECTION 7 — DEFINITION OF DONE (self-check before output)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Before outputting your code, verify internally:
+✔ URLScan.io API key is hardcoded correctly
+✔ All 3 API steps (submit → poll → screenshot) are implemented
+✔ All 18 heuristic checks are implemented and named C01–C18
+✔ Heuristic engine and URLScan polling run in parallel (Promise.allSettled)
+✔ Score ring animates from 0 to final score
+✔ Screenshot displays in browser-frame mockup
+✔ All 5 error cases from Section 6 are handled
+✔ Collapsible sections work correctly
+✔ App resets cleanly
+✔ No JavaScript errors would appear in browser console
+✔ Renders on 375px mobile width
+
+Output the complete HTML file now. Start with <!DOCTYPE html>. End with </html>.
+Do not write anything before or after the code block.

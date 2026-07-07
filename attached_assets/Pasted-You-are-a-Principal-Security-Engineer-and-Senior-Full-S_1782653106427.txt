@@ -1,0 +1,38 @@
+You are a Principal Security Engineer and Senior Full-Stack Developer with deep expertise in threat intelligence pipelines and automated malware/phishing analysis. 
+
+### Task
+Your task is to write a production-ready, fully functional web application for a "Multi-Engine URL Threat Intelligence & Risk Checker." The application must mimic advanced tools like VirusTotal by analyzing a URL through multiple automated vectors and external threat intelligence APIs, providing a comprehensive risk dashboard without page reloads.
+
+### Core Architecture & Backend Logic (`app.py` or `server.js`)
+The backend must orchestrate a multi-layered analysis pipeline when a URL is submitted via POST `/api/analyze`:
+
+1. Layer 1: Static Heuristics & Lexical Analysis
+   - Detect Phishing Indicators: Entropy checks, character-to-digit ratios, excessive subdomains, presence of IP addresses as hosts, and heavy obfuscation.
+   - Brand Spoofing / Typosquatting: Implement a basic Levenshtein distance check or a placeholder list against high-value target domains (e.g., google, microsoft, major banks).
+
+2. Layer 2: Network & Infrastructure Verification
+   - SSL/TLS Handshake Check: Fetch the domain's SSL certificate details (Issuer, Expiry Date). A missing or expired certificate should trigger a risk flag.
+   - DNS Resolution: Perform a quick DNS lookup to fetch the server's A record (IP address) and geolocation/ASN (using a free API like ip-api.com).
+
+3. Layer 3: External Threat Intel Integration (The "VirusTotal" Mimic)
+   - Code an actual API integration using standard Python libraries (like `requests`) or Node modules.
+   - Integrate the actual free tier of the VirusTotal URL API (or AlienVault OTX / URLScan.io). Provide a clear placeholder in the code where the user can paste their API key, using environment variables (`process.env` or `os.environ`).
+   - Mock a secondary threat engine fallback if the API key is missing, so the app gracefully defaults to a simulated "Engine B" and "Engine C" result panel.
+
+### Advanced Frontend Dashboard (`index.html` + Tailwind CSS + Vanilla JS)
+The UI needs to look like a security operations center (SOC) tool:
+- Search Hub: A clean, centralized input bar with a real-time validation state (ensuring it's a valid URL format before submission).
+- Asynchronous Loading State: A structured loading screen showing step-by-step progress (e.g., "Step 1: Running Lexical Checks... Step 2: Querying Threat Intel Engines...").
+- Master Risk Score: A definitive percentage gauge (0% Safe to 100% Malicious) with dynamic color-coding (Green/Yellow/Red).
+- Multi-Engine Results Matrix: A grid or table showing individual verdicts from the different engines (e.g., "Static Engine: Suspicious (Typosquatting detected)", "VirusTotal API: 0/64 detections", "SSL Engine: Valid").
+- Details Accordion: A collapsable section showing technical data like DNS records, IP location, and SSL validity details.
+
+### Security & Robustness Constraints
+- Implement strict Server-Side Request Forgery (SSRF) defenses: Block the backend from making requests to localhost, internal private IP ranges (RFC 1918), or loopback addresses if any live fetching is done.
+- Proper error handling: If a URL is dead or times out, return a clear, user-friendly JSON error response instead of crashing the server.
+
+### Expected Output Structure
+Provide code in separate, production-ready blocks:
+1. Backend application file (`app.py` using Flask/FastAPI OR `server.js` using Express) with clean modular functions for each analysis layer.
+2. Frontend file (`index.html`) using Tailwind CSS via CDN and modular JS using modern async/await syntax.
+3. A comprehensive `README.md` outlining dependencies, how to obtain a free VirusTotal API key, and steps to spin up the local server.

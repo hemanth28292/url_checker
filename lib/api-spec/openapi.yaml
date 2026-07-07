@@ -1,0 +1,223 @@
+openapi: 3.1.0
+info:
+  title: Api
+  version: 0.3.0
+  description: Multi-Engine URL Threat Intelligence API
+servers:
+  - url: /api
+tags:
+  - name: health
+  - name: threat
+paths:
+  /healthz:
+    get:
+      operationId: healthCheck
+      tags: [health]
+      summary: Health check
+      responses:
+        "200":
+          description: Healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+
+  /analyze:
+    post:
+      operationId: analyzeUrl
+      tags: [threat]
+      summary: Analyze a URL for threats
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UrlInput"
+      responses:
+        "200":
+          description: Analysis complete
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ThreatReport"
+        "400":
+          description: Invalid URL or blocked target
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Internal analysis error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+components:
+  schemas:
+    HealthStatus:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+
+    ErrorResponse:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
+
+    UrlInput:
+      type: object
+      required: [url]
+      properties:
+        url:
+          type: string
+
+    LexicalCheck:
+      type: object
+      required: [id, label, category, status, message, weight]
+      properties:
+        id:
+          type: string
+        label:
+          type: string
+        category:
+          type: string
+        status:
+          type: string
+          enum: [pass, warn, fail]
+        message:
+          type: string
+        weight:
+          type: integer
+
+    StaticAnalysis:
+      type: object
+      required: [score, verdict, checks]
+      properties:
+        score:
+          type: integer
+        verdict:
+          type: string
+          enum: [SAFE, SUSPICIOUS, HIGH_RISK, DANGEROUS]
+        checks:
+          type: array
+          items:
+            $ref: "#/components/schemas/LexicalCheck"
+        typosquatDistance:
+          type: ["integer", "null"]
+        closestBrand:
+          type: ["string", "null"]
+
+    SslInfo:
+      type: object
+      required: [valid, status]
+      properties:
+        valid:
+          type: boolean
+        status:
+          type: string
+        issuer:
+          type: ["string", "null"]
+        subject:
+          type: ["string", "null"]
+        validFrom:
+          type: ["string", "null"]
+        validTo:
+          type: ["string", "null"]
+        daysRemaining:
+          type: ["integer", "null"]
+        error:
+          type: ["string", "null"]
+
+    DnsInfo:
+      type: object
+      required: [resolved, status]
+      properties:
+        resolved:
+          type: boolean
+        status:
+          type: string
+        ipAddress:
+          type: ["string", "null"]
+        country:
+          type: ["string", "null"]
+        org:
+          type: ["string", "null"]
+        city:
+          type: ["string", "null"]
+        isp:
+          type: ["string", "null"]
+        error:
+          type: ["string", "null"]
+
+    NetworkAnalysis:
+      type: object
+      required: [ssl, dns]
+      properties:
+        ssl:
+          $ref: "#/components/schemas/SslInfo"
+        dns:
+          $ref: "#/components/schemas/DnsInfo"
+
+    VtEngineHit:
+      type: object
+      required: [engine, category]
+      properties:
+        engine:
+          type: string
+        category:
+          type: string
+        result:
+          type: ["string", "null"]
+
+    EngineResult:
+      type: object
+      required: [engine, verdict, detections, total, status, source]
+      properties:
+        engine:
+          type: string
+        verdict:
+          type: string
+          enum: [clean, suspicious, malicious, unknown, error]
+        detections:
+          type: integer
+        total:
+          type: integer
+        status:
+          type: string
+        details:
+          type: ["string", "null"]
+        source:
+          type: string
+          enum: [live, mock]
+        vtEngineHits:
+          type: array
+          items:
+            $ref: "#/components/schemas/VtEngineHit"
+
+    ThreatReport:
+      type: object
+      required: [url, analyzedAt, masterScore, masterVerdict, staticAnalysis, networkAnalysis, engineResults]
+      properties:
+        url:
+          type: string
+        analyzedAt:
+          type: string
+          format: date-time
+        masterScore:
+          type: integer
+        masterVerdict:
+          type: string
+          enum: [SAFE, SUSPICIOUS, HIGH_RISK, DANGEROUS]
+        staticAnalysis:
+          $ref: "#/components/schemas/StaticAnalysis"
+        networkAnalysis:
+          $ref: "#/components/schemas/NetworkAnalysis"
+        engineResults:
+          type: array
+          items:
+            $ref: "#/components/schemas/EngineResult"

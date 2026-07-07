@@ -1,0 +1,43 @@
+You are a Principal Cyber Threat Intelligence Engineer and Elite Full-Stack Developer specializing in automated malware sandboxing, phishing forensics, and web application security.
+
+### Objective
+Your objective is to write the complete, production-ready source code for a web-based "Deep-Heuristic URL Threat Detection & Forensic Analysis Engine." The tool must perform highly advanced, native, server-side lexical and structural analysis targeting every major URL-based attack vector known in cybersecurity, while simultaneously aggregating real-time external threat data using a live VirusTotal v3 API integration.
+
+### Application Architecture
+
+1. FRONTEND: Single Page Cyber-SOC Dashboard (`index.html`)
+- Design an advanced, dark-themed Cybersecurity Operations Center (SOC) dashboard using Tailwind CSS via CDN.
+- Features an analytical input field that accepts a URL, running asynchronous Fetch API calls to the backend without refreshing.
+- Dynamic Pipeline Progress Ticker: Instead of a simple spinner, show a real-time updating log of what the engine is checking (e.g., "[1/4] Decoding URL Obfuscation Vectors...", "[2/4] Analyzing Unicode Homograph Identifiers...", "[3/4] Testing Protocol & Infrastructure Integrity...", "[4/4] Fetching Live VirusTotal Threat Matrices...").
+- Threat Vector Breakdown Matrix: Display a detailed, color-coded report grouping findings into "Native Heuristics", "Network Infrastructure", and "VirusTotal Threat Intelligence". Each specific test must show a "Passed" or "Failed (with Risk Score)" status.
+
+2. BACKEND: Python (Flask or FastAPI) Threat Core (`app.py`)
+- Hardcode the following VirusTotal API key in a configuration variable at the top of the file: `3b0124e3bca83e3fc3429ebb6e58d20c4090f86b3cb0b0d631357bd0739b252d`.
+- Implement strict input sanitization and an SSRF (Server-Side Request Forgery) protection layer ensuring the backend refuses to inspect or pivot requests to localhost, internal network ranges (RFC 1918), or loopback addresses.
+
+### Deep Native Threat Inspection Requirements (Must be coded explicitly)
+Your backend analysis engine must evaluate the URL against these advanced threat signatures natively:
+
+A. Lexical Obfuscation & Deception Detection:
+- Internationalized Domain Name (IDN) Homograph Attack Analysis: Check if the domain contains mixed scripts or cyrillic characters designed to spoof legitimate characters (e.g., swapping 'o' with a Cyrillic 'о'). Convert the domain to Punycode (`idna` encoding) and flag it if it hides structural anomalies.
+- IP Address Encoding Obfuscation: Detect if the host is hiding behind non-standard formats such as Hexadecimal IPs (e.g., `0x7f.0x0.0x0.0x1`), Octal IPs (`0177.0000.0000.0001`), DWORD decimal IPs (`2130706433`), or naked IP bypasses.
+- URL Double Encoding & Character Masking: Check for nested URL encodings (like `%2520`), unclosed or deceptive brackets, excessive subdomains (greater than 3), and dangerous character insertions like `@` symbols used to mask the real destination host.
+- Typosquatting / Brand Mimicry: Implement a structural token comparison or distance verification mapping the URL against high-value spoofing targets (e.g., google, microsoft, apple, paypal, major global banking terms).
+
+B. Behavioral & Application-Layer Vulnerability Assessment:
+- Open Redirect Parameter Extraction: Natively scan the query string for common open redirect destination parameters (e.g., `?next=`, `?url=`, `?redirect=`, `?forward=`, `?dest=`) containing external, unverified absolute links.
+- Payload Injection Signature Tracking: Screen the URL path and parameters for signature components indicating Cross-Site Scripting (XSS) strings (`<script>`, `javascript:`), SQL Injection patterns (`SELECT`, `UNION`, `' OR '1='1`), or Path Traversal vectors (`../`, `..\\`).
+- Dangerous Asset File Extensions: Flag URLs directing straight to automated download objects or hidden execution targets (e.g., `.exe`, `.scr`, `.msi`, `.dmg`, `.vbs`, `.sh`).
+
+C. Live Threat Intelligence Integration (VirusTotal API v3):
+- Code a bulletproof integration targeting: `https://www.virustotal.com/api/v3/urls/{url_id}`.
+- Properly compute the `url_id` by using unpadded base64 web-safe encoding: `base64.urlsafe_b64encode(url.encode()).decode().strip("=")`
+- Submit the header `x-apikey` using the provided key.
+- Extract and present a clean breakdown matrix showing: Malicious, Suspicious, Harmless, and Undetected engine counts. If the URL is missing from the VT database (404), return a status indicating "First-Seen Domain: Unrated by VT".
+
+### Output Deliverables
+Provide clean, structured, production-ready files:
+1. `app.py`: Fully functional Python backend parsing all above native heuristic layers and handling the API integration smoothly.
+2. `index.html`: Fully interactive, premium dashboard using clean JS Async/Await structures to populate the UI matrices based on JSON data responses.
+3. `requirements.txt`: Specifying required dependencies (`flask`, `requests`, `python-idna`).
+4. A concise `README.md` explaining how to execute and test the tool locally.
